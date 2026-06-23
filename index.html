@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SGPA Calculator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+            color: #1f2937;
+        }
+        
+        /* Custom Range Slider Styling */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]:focus {
+            outline: none;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 8px;
+            cursor: pointer;
+            background: #e5e7eb;
+            border-radius: 4px;
+            transition: background 0.2s;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            height: 20px;
+            width: 20px;
+            border-radius: 50%;
+            background: #3b82f6;
+            cursor: pointer;
+            -webkit-appearance: none;
+            margin-top: -6px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+            transition: transform 0.1s;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.1);
+        }
+        input[type=range]::-moz-range-track {
+            width: 100%;
+            height: 8px;
+            cursor: pointer;
+            background: #e5e7eb;
+            border-radius: 4px;
+        }
+        input[type=range]::-moz-range-thumb {
+            height: 20px;
+            width: 20px;
+            border-radius: 50%;
+            background: #3b82f6;
+            cursor: pointer;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        
+        /* Grade Badge Colors */
+        .grade-A-plus { background-color: #10b981; color: white; }
+        .grade-A      { background-color: #34d399; color: white; }
+        .grade-B-plus { background-color: #3b82f6; color: white; }
+        .grade-B      { background-color: #60a5fa; color: white; }
+        .grade-C      { background-color: #f59e0b; color: white; }
+        .grade-D      { background-color: #f97316; color: white; }
+        .grade-F      { background-color: #ef4444; color: white; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col pb-24">
+
+    <header class="bg-white shadow-sm sticky top-0 z-10">
+        <div class="max-w-3xl mx-auto px-4 py-4 flex justify-between items-center">
+            <div>
+                <h1 class="text-xl font-bold text-gray-800">Semester 2 SGPA</h1>
+                <p class="text-sm text-gray-500">VIT Pune Grading Scale (20 Credits)</p>
+            </div>
+            <div class="bg-blue-50 text-blue-700 px-3 py-1 rounded-full text-sm font-semibold">
+                Target: <span id="header-sgpa">10.00</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-3xl mx-auto px-4 py-6 w-full flex-grow">
+        <div id="course-list" class="space-y-4">
+            <!-- Course cards will be injected here by JavaScript -->
+        </div>
+    </main>
+
+    <footer class="fixed bottom-0 left-0 w-full bg-white border-t border-gray-200 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] p-4 z-20">
+        <div class="max-w-3xl mx-auto flex items-center justify-between">
+            <div>
+                <p class="text-sm text-gray-500 font-medium">Estimated SGPA</p>
+                <p class="text-xs text-gray-400">Total Credits: 20</p>
+            </div>
+            <div class="text-3xl font-bold text-blue-600" id="footer-sgpa">
+                10.00
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // Define the courses and their credits based on the syllabus
+        const courses = [
+            { name: "Linear Algebra", credits: 4 },
+            { name: "Problem Solving and Programming", credits: 4 },
+            { name: "Electronic Circuits", credits: 2 },
+            { name: "Electronics Hardware Workshop", credits: 2 },
+            { name: "Indian Knowledge Systems", credits: 2 },
+            { name: "ASEP-2", credits: 2 },
+            { name: "Scientific Research Methods 2", credits: 1 },
+            { name: "Reasoning and Aptitude Development 2", credits: 1 },
+            { name: "General Proficiency 2", credits: 1 },
+            { name: "Student Activity", credits: 1 }
+        ];
+
+        // Custom Grading Scale: A+ is highest, D is pass (40), F is fail
+        const grades = [
+            { label: "F", points: 0, class: "grade-F" },
+            { label: "D", points: 5, class: "grade-D" },
+            { label: "C", points: 6, class: "grade-C" },
+            { label: "B", points: 7, class: "grade-B" },
+            { label: "B+", points: 8, class: "grade-B-plus" },
+            { label: "A", points: 9, class: "grade-A" },
+            { label: "A+", points: 10, class: "grade-A-plus" }
+        ];
+
+        // Store current selected index for each course (default to max index: A+)
+        let courseStates = courses.map(() => grades.length - 1);
+
+        const courseListElement = document.getElementById('course-list');
+
+        function renderCourses() {
+            courseListElement.innerHTML = '';
+            
+            courses.forEach((course, index) => {
+                const currentState = grades[courseStates[index]];
+                
+                const card = document.createElement('div');
+                card.className = "bg-white p-5 rounded-xl shadow-sm border border-gray-100 flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all duration-200 hover:shadow-md";
+                
+                card.innerHTML = `
+                    <div class="md:w-1/2">
+                        <h3 class="font-semibold text-gray-800 leading-tight">${course.name}</h3>
+                        <p class="text-sm text-gray-500 mt-1">${course.credits} Credits</p>
+                    </div>
+                    
+                    <div class="md:w-1/2 flex items-center gap-4">
+                        <div class="flex-grow flex flex-col">
+                            <input 
+                                type="range" 
+                                min="0" 
+                                max="${grades.length - 1}" 
+                                value="${courseStates[index]}" 
+                                id="slider-${index}"
+                                class="w-full"
+                            >
+                            <div class="flex justify-between text-xs text-gray-400 mt-1 px-1 font-medium">
+                                <span>F</span>
+                                <span>D</span>
+                                <span>C</span>
+                                <span>B</span>
+                                <span>B+</span>
+                                <span>A</span>
+                                <span>A+</span>
+                            </div>
+                        </div>
+                        
+                        <div id="badge-${index}" class="w-12 h-10 flex items-center justify-center rounded-lg font-bold text-sm shadow-inner transition-colors duration-200 ${currentState.class}">
+                            ${currentState.label}
+                        </div>
+                    </div>
+                `;
+                
+                courseListElement.appendChild(card);
+                
+                // Add event listener to the slider
+                const slider = document.getElementById(`slider-${index}`);
+                slider.addEventListener('input', (e) => {
+                    handleSliderChange(index, parseInt(e.target.value));
+                });
+            });
+        }
+
+        function handleSliderChange(courseIndex, newSliderValue) {
+            courseStates[courseIndex] = newSliderValue;
+            
+            // Update the UI badge for this specific course
+            const gradeInfo = grades[newSliderValue];
+            const badge = document.getElementById(`badge-${courseIndex}`);
+            
+            badge.innerText = gradeInfo.label;
+            
+            // Remove old color classes and add the new one
+            grades.forEach(g => badge.classList.remove(g.class));
+            badge.classList.add(gradeInfo.class);
+            
+            calculateSGPA();
+        }
+
+        function calculateSGPA() {
+            let totalPoints = 0;
+            let totalCredits = 20; // Hardcoded as per syllabus, but could be dynamic
+
+            courses.forEach((course, index) => {
+                const gradeInfo = grades[courseStates[index]];
+                totalPoints += gradeInfo.points * course.credits;
+            });
+
+            const sgpa = (totalPoints / totalCredits).toFixed(2);
+            
+            // Update SGPA displays
+            document.getElementById('header-sgpa').innerText = sgpa;
+            
+            const footerSgpa = document.getElementById('footer-sgpa');
+            footerSgpa.innerText = sgpa;
+            
+            // Color code the final SGPA based on performance
+            if (sgpa >= 9.0) { footerSgpa.className = "text-3xl font-bold text-emerald-600"; }
+            else if (sgpa >= 7.0) { footerSgpa.className = "text-3xl font-bold text-blue-600"; }
+            else if (sgpa >= 5.0) { footerSgpa.className = "text-3xl font-bold text-orange-500"; }
+            else { footerSgpa.className = "text-3xl font-bold text-red-600"; }
+        }
+
+        // Initialize the app
+        renderCourses();
+        calculateSGPA();
+    </script>
+</body>
+</html>
